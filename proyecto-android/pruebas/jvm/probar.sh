@@ -13,3 +13,4 @@ java -cp "$CP" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect
   -d "$SALIDA" "$FUENTES/Bencode.kt" "$FUENTES/Dht.kt" "$FUENTES/Informe.kt" "$FUENTES/SondaNat.kt" "$FUENTES/Invitacion.kt" "$FUENTES/UdpFiable.kt" "$FUENTES/Confianza.kt" "$FUENTES/TlsCanal.kt" "$FUENTES/Protocolo.kt" "$FUENTES/AlmacenMensajes.kt" "$FUENTES/Chat.kt" "$FUENTES/Puerto.kt" "$FUENTES/DescubrimientoLocal.kt" "$FUENTES/GestorConexion.kt" "$FUENTES/QrCodigo.kt" "$FUENTES/AlmacenCifrado.kt" "$FUENTES/Contactos.kt" "$FUENTES/Emparejamiento.kt" "$FUENTES/PruebaContacto.kt" \
   "$AQUI/PruebaDht.kt" "$AQUI/PruebaInvitacion.kt" "$AQUI/PruebaUdp.kt" "$AQUI/PruebaTls.kt" "$AQUI/PruebaChat.kt" "$AQUI/PruebaDemux.kt" "$AQUI/PruebaGestor.kt" "$AQUI/PruebaQr.kt" "$AQUI/PruebaAlmacen.kt" "$AQUI/PruebaPar.kt" "$AQUI/Principal.kt"
 java -Dfile.encoding=UTF-8 -cp "$SALIDA:$L/kotlin-stdlib-2.0.21.jar" PrincipalKt
+
