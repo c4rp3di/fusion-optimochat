@@ -1,5 +1,6 @@
 package com.optimo.chat
 
+import android.bluetooth.BluetoothGatt
 import android.content.Context
 import java.util.concurrent.TimeUnit
 
