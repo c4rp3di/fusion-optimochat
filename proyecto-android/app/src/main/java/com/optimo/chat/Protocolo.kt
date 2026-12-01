@@ -152,3 +152,4 @@ object Protocolo {
 
     fun decodificarId(d: ByteArray): ByteArray? = if (d.size == TAM_ID) d.copyOf() else null
 }
+
