@@ -157,3 +157,4 @@ fun mainAlmacen(): Int {
     println(if (f9 == 0) "Almacen: todo OK" else "Almacen: $f9 FALLOS")
     return f9
 }
+
