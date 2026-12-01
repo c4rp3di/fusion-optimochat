@@ -274,3 +274,4 @@ fun mainChat(): Int {
     println(if (f5 == 0) "TODO OK (5)" else "FALLOS: $f5")
     return f5
 }
+
