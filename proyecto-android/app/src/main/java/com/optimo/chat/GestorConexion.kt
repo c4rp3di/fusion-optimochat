@@ -12,6 +12,7 @@ import javax.net.ssl.SSLContext
  * Quien tiene la huella menor hace de servidor TLS, para que los dos lados se pongan de acuerdo sin hablar.
  */
 class GestorConexion(
+    private val contexto: android.content.Context,
     private val dht: Dht,
     private val chat: Chat,
     private val contexto: SSLContext,
@@ -81,9 +82,29 @@ class GestorConexion(
     }
 
     private fun unaSesion(): String {
+        if (miHuella.contentEquals(huellaPar)) return "no se puede conectar consigo mismo"
         alEstado("Buscando al contacto")
         val r = SondaNat.encuentro(dht, secreto, encuentroMs, {}, semillas, rafagaMs, pausaMs) { parado }
-        if (!r.exito || r.remoto == null) return "no encontrado"
+        if (!r.exito || r.remoto == null) {
+            alEstado("Sin red; probando Wi‑Fi Direct / BLE")
+            val canal = SelectorOffline(contexto, huellaPar).abrirCanal(30000)
+            if (canal != null) {
+                try {
+                    val tls = TlsCanal(canal, contexto, servidor = menor(miHuella, huellaPar))
+                    val terminado = java.util.concurrent.atomic.AtomicBoolean(false)
+                    val vigilante = Thread({
+                        try { Thread.sleep(plazoTlsMs); if (!terminado.get()) tls.cerrar() } catch (_: InterruptedException) {}
+                    }, "offline-tls").apply { isDaemon = true; start() }
+                    try { tls.apretonDeManos() } finally { terminado.set(true); vigilante.interrupt() }
+                    sesiones++
+                    alEstado("Conectado (offline)")
+                    return chat.atender(tls)
+                } finally {
+                    try { canal.cerrar() } catch (_: Exception) {}
+                }
+            }
+            return "no encontrado"
+        }
         alEstado("Contacto encontrado; abriendo canal")
         val dg = dht.puerto.canal(r.remoto)
         val udp = UdpFiable(dg)
@@ -119,3 +140,4 @@ class GestorConexion(
         }
     }
 }
+
