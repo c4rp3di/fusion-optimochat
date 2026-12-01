@@ -130,3 +130,4 @@ Si no, los nodos de ayuda pasan a ser requisito de la versión 1.
 - Las consultas a la DHT son secuenciales y con espera de 1,2 s: la búsqueda puede tardar decenas de segundos.
 - La prueba TLS usa `SSLSocket` sobre TCP; el paso a `SSLEngine` sobre UDP fiable es de la fase 2.
 - Los nodos de arranque están fijos en `Dht.ARRANQUE`.
+
