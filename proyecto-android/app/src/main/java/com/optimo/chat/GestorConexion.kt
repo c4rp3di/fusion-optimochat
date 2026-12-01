@@ -12,7 +12,7 @@ import javax.net.ssl.SSLContext
  * Quien tiene la huella menor hace de servidor TLS, para que los dos lados se pongan de acuerdo sin hablar.
  */
 class GestorConexion(
-    private val contexto: android.content.Context,
+    private val contextoAndroid: android.content.Context,
     private val dht: Dht,
     private val chat: Chat,
     private val contexto: SSLContext,
@@ -87,7 +87,7 @@ class GestorConexion(
         val r = SondaNat.encuentro(dht, secreto, encuentroMs, {}, semillas, rafagaMs, pausaMs) { parado }
         if (!r.exito || r.remoto == null) {
             alEstado("Sin red; probando Wi‑Fi Direct / BLE")
-            val canal = SelectorOffline(contexto, huellaPar).abrirCanal(30000)
+            val canal = SelectorOffline(contextoAndroid, huellaPar).abrirCanal(30000)
             if (canal != null) {
                 try {
                     val tls = TlsCanal(canal, contexto, servidor = menor(miHuella, huellaPar))
