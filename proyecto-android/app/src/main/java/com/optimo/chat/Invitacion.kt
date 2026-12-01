@@ -146,3 +146,4 @@ object Invitacion {
         return salida.toByteArray()
     }
 }
+
