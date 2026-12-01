@@ -13,7 +13,7 @@ class Extremo7(val nodo: NodoFalso, val id: Identidad4, val huellaPar: ByteArray
     val lado = Lado(ritmoMs = 5)
     val dht = Dht(Demux(DatagramSocket()))
     val estados = java.util.Collections.synchronizedList(ArrayList<String>())
-    val gestor = GestorConexion(contexto,
+    val gestor = GestorConexion(contextoAndroid = null,
         dht, lado.chat, Confianza.contexto(id.claves, huellaPar), id.huella, huellaPar, secreto,
         listOf(nodo.dir), { estados.add(it) }, espera = { 300L },
         encuentroMs = 20_000, rafagaMs = 2500, pausaMs = 300, sesionMinimaMs = 1000,
