@@ -417,3 +417,4 @@ class UdpFiable(
         if (ahora - ultimoRecibido > inactividadMs) fallar(IOException("Inactividad: el otro extremo no responde"))
     }
 }
+
