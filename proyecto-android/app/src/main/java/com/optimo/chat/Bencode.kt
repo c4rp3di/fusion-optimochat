@@ -114,3 +114,4 @@ object Bencode {
 fun Any?.comoMapa(): Map<String, Any?>? = this as? Map<String, Any?>
 
 fun Any?.comoBytes(): ByteArray? = this as? ByteArray
+
