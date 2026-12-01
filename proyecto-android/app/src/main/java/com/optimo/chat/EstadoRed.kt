@@ -60,6 +60,7 @@ class EstadoRed(contexto: Context) {
     /** Empieza a avisar de cambios. [alCambiar] se llama en un hilo del sistema, no en el principal. */
     fun escuchar(alCambiar: (Estado) -> Unit) {
         parar()
+        if (android.os.Build.VERSION.SDK_INT < 24) return
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = notificar(network)
             override fun onLost(network: Network) { actual = leer(cm.activeNetwork); alCambiar(actual) }
@@ -79,3 +80,4 @@ class EstadoRed(contexto: Context) {
         callback = null
     }
 }
+
