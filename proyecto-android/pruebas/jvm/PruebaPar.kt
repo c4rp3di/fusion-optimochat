@@ -238,3 +238,4 @@ fun mainPar(): Int {
     println(if (f10 == 0) "Emparejamiento: todo OK" else "Emparejamiento: $f10 FALLOS")
     return f10
 }
+
