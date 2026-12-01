@@ -81,8 +81,12 @@ class ContactosArchivo(private val archivo: File, private val sellador: Sellador
         for (c in m.values) { d.writeUTF(c.nombre); d.write(c.huella); d.write(c.secreto); d.writeLong(c.creadoMs) }
         val sellado = sellador.sellar(contexto, o.toByteArray())
         val tmp = File(archivo.parentFile, archivo.name + ".tmp")
-        tmp.writeBytes(sellado)
-        Files.move(tmp.toPath(), archivo.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        java.io.FileOutputStream(tmp).use { fos -> fos.write(sellado); fos.fd.sync() }
+        try {
+            Files.move(tmp.toPath(), archivo.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            Files.move(tmp.toPath(), archivo.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
     }
 
     @Synchronized override fun listar(): List<Contacto> = cargar().values.toList()
@@ -104,3 +108,4 @@ class ContactosArchivo(private val archivo: File, private val sellador: Sellador
         return true
     }
 }
+
