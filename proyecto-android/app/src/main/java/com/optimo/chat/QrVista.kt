@@ -33,3 +33,4 @@ class QrVista(contexto: Context) : View(contexto) {
         }
     }
 }
+
