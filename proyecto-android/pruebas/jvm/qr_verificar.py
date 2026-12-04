@@ -22,4 +22,3 @@ for f in sorted(glob.glob(os.path.join(sys.argv[1], "*.png"))):
             if txt == esperado:
                 intentos.append((i, esc))
     print(("OKQR " if intentos else "MALQR ") + os.path.basename(f) + " " + str(len(esperado.encode())) + " " + str(intentos[:3]))
-
