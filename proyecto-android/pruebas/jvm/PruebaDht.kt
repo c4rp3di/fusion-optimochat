@@ -67,4 +67,3 @@ fun mainDht(): Int {
     println(if (fallos == 0) "TODO OK" else "FALLOS: $fallos")
     return fallos
 }
-
