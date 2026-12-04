@@ -108,7 +108,6 @@ class AlmacenCifrado(private val filas: AlmacenFilas, private val sellador: Sell
             val hora = b.long
             val resp = if (b.get().toInt() == 1) ByteArray(Protocolo.TAM_ID).also { b.get(it) } else null
             val cuerpo = ByteArray(b.remaining()).also { b.get(it) }
-            if (f.id.length % 2 != 0) return null
             val id = ByteArray(f.id.length / 2) { i -> f.id.substring(2 * i, 2 * i + 2).toInt(16).toByte() }
             Mensaje(id, f.seq, hora, String(cuerpo, Charsets.UTF_8), resp)
         } catch (_: Exception) { null }
@@ -147,13 +146,9 @@ class AlmacenCifrado(private val filas: AlmacenFilas, private val sellador: Sell
 
     @Synchronized override fun marcarLeidoPorPar(id: ByteArray): Boolean = filas.cambiarEstado(hex(id), listOf(P, E, D), L)
 
-    private val VENTANA_MAX = 1000L
-
     @Synchronized override fun guardarRecibido(m: Mensaje): Boolean {
-        val ultimo = filas.meta("ultimoSeq") ?: 0L
-        if (m.seq > ultimo + VENTANA_MAX) return false
         if (!filas.insertar(fila(m, false, Estado.ENTREGADO))) return false
-        var u = ultimo
+        var u = filas.meta("ultimoSeq") ?: 0L
         while (filas.existeRecibidoSeq(u + 1)) u++
         filas.ponerMeta("ultimoSeq", u)
         return true
@@ -170,4 +165,3 @@ class AlmacenCifrado(private val filas: AlmacenFilas, private val sellador: Sell
             mensajeDe(f)?.let { Entrada(it, f.propio, Estado.values()[f.estado]) }
         }
 }
-
