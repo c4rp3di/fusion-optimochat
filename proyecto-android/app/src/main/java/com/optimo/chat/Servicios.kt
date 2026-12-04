@@ -37,4 +37,3 @@ object Servicios {
     /** Lineas de las pruebas de conexion de esta sesion de la app (sin nombres ni IPs completas). */
     val historialPruebas: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
 }
-
