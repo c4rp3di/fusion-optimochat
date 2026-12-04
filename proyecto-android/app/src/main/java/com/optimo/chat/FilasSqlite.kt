@@ -104,4 +104,3 @@ class FilasSqlite(contexto: Context, nombre: String) :
         writableDatabase.execSQL("INSERT OR REPLACE INTO meta (clave, valor) VALUES (?, ?)", arrayOf<Any?>(clave, valor))
     }
 }
-
