@@ -55,16 +55,8 @@ class Dht(val puerto: Puerto = Demux(DatagramSocket())) {
         /** Descarta direcciones que un nodo DHT puede devolver pero a las que no tiene sentido (ni es seguro) enviar. */
         fun direccionValida(a: InetSocketAddress): Boolean {
             val ip = a.address ?: return false
-            if (a.port !in 1..65535) return false
-            if (ip.isAnyLocalAddress || ip.isMulticastAddress) return false
-            if (ip.isSiteLocalAddress || ip.isLinkLocalAddress) return false
-            if (ip.address.size == 4) {
-                val b = ip.address
-                if (b[0] == 10.toByte()) return false
-                if (b[0] == 172.toByte() && (b[1].toInt() and 0xF0) == 16) return false
-                if (b[0] == 192.toByte() && b[1] == 168.toByte()) return false
-            }
-            return true
+            return a.port in 1..65535 && !ip.isAnyLocalAddress && !ip.isMulticastAddress &&
+                !(ip.address.size == 4 && ip.address.all { it == 0xFF.toByte() })
         }
 
         fun direccion(b: ByteArray, desde: Int = 0): InetSocketAddress {
@@ -204,4 +196,3 @@ class Dht(val puerto: Puerto = Demux(DatagramSocket())) {
         return Localizacion(valores.toList(), ipExterna, consultados.size, anunciados)
     }
 }
-
