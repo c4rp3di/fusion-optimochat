@@ -110,4 +110,3 @@ class AlmacenMemoria : AlmacenMensajes {
 
     private fun hex(id: ByteArray) = id.joinToString("") { "%02x".format(it) }
 }
-
