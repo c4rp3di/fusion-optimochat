@@ -18,4 +18,3 @@ object Informe {
         return "$corto:${a.port}"
     }
 }
-
