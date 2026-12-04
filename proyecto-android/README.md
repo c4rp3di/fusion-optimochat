@@ -131,3 +131,23 @@ Si no, los nodos de ayuda pasan a ser requisito de la versión 1.
 - La prueba TLS usa `SSLSocket` sobre TCP; el paso a `SSLEngine` sobre UDP fiable es de la fase 2.
 - Los nodos de arranque están fijos en `Dht.ARRANQUE`.
 
+
+## Chat sin red (Wi-Fi Direct y Bluetooth LE)
+
+Para hablar sin Internet ni router con un contacto cercano: contactos > tocar contacto > **Chat sin red**. Los dos
+moviles pulsan el mismo boton a la vez.
+
+- **Wi-Fi Direct (rapido):** cada movil registra un servicio DNS-SD con nombre derivado del secreto del contacto
+  (`Etiquetas.instanciaWifi`), busca el del otro y forma un grupo; entre ambos se abre un socket TCP. Android puede
+  pedir aceptar una invitacion en uno de los moviles, y el Wi-Fi normal puede cortarse mientras dura el grupo.
+- **Bluetooth LE (lento, mas compatible):** el de huella menor anuncia un servicio GATT con UUID derivado del secreto
+  (`Etiquetas.uuidBle`); el otro escanea solo ese UUID, negocia MTU y activa notificaciones. Unos pocos KB/s: texto.
+- Encima de ambos va el mismo TLS con huellas fijadas (`SesionOffline`), asi que la privacidad no depende del medio.
+  Los anuncios no llevan nombre ni huella, y solo el contacto reconoce la etiqueta.
+- Permisos en el momento de uso: Android 12+ BLUETOOTH_SCAN/ADVERTISE/CONNECT (Bluetooth) o NEARBY_WIFI_DEVICES (Wi-Fi
+  Direct, Android 13+); antes, «ubicacion» (la app no la lee). En Android 11 o anterior la ubicacion del sistema debe
+  estar activada para escanear.
+- Mensajes guardados cifrados (`AlmacenCifrado`); los no entregados se reenvian en la siguiente sesion.
+- Pruebas JVM (`PruebaOffline.kt`): flujo de bytes en paquetes de 20 B (200 KB), MTU variable, cierre y desbordamiento,
+  sesion TLS+chat sobre ese enlace, impostor, plazos y cancelacion. El hardware (`BleEnlace`, `WifiDirectEnlace`,
+  `OfflineActivity`) solo se compila en Fusion.
