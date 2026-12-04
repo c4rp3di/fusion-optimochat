@@ -42,9 +42,10 @@ object Etiquetas {
  */
 class CanalPaquetes(
     private val tamanoPaquete: () -> Int,
-    private val enviarPaquete: (ByteArray) -> Unit,
     /** Tope de bytes recibidos y aun sin leer: un par que inunda sin que nadie lea no agota la memoria. */
-    private val maxPendiente: Int = 1 shl 20
+    private val maxPendiente: Int = 1 shl 20,
+    /** Va la ultima para poder pasarla como lambda final. */
+    private val enviarPaquete: (ByteArray) -> Unit
 ) : Canal {
     private val entrada = LinkedBlockingQueue<ByteArray>()
     private val pendiente = java.util.concurrent.atomic.AtomicInteger(0)
