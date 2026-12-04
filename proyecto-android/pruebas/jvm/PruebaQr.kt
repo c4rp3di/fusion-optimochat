@@ -51,4 +51,3 @@ fun mainQr(): Int {
     println(if (f8 == 0) "QR: todo OK" else "QR: $f8 FALLOS")
     return f8
 }
-
