@@ -16,8 +16,8 @@ fun ok11(c: Boolean, m: String) { println((if (c) "OK    " else "FALLO ") + m); 
 fun parPaquetes(mtu: () -> Int, retrasoMs: Long = 0): Pair<CanalPaquetes, CanalPaquetes> {
     lateinit var a: CanalPaquetes
     lateinit var b: CanalPaquetes
-    a = CanalPaquetes(mtu, { p -> if (retrasoMs > 0) Thread.sleep(retrasoMs); if (p.size > mtu()) throw IOException("paquete grande"); b.recibirPaquete(p) })
-    b = CanalPaquetes(mtu, { p -> if (retrasoMs > 0) Thread.sleep(retrasoMs); if (p.size > mtu()) throw IOException("paquete grande"); a.recibirPaquete(p) })
+    a = CanalPaquetes(mtu, enviarPaquete = { p -> if (retrasoMs > 0) Thread.sleep(retrasoMs); if (p.size > mtu()) throw IOException("paquete grande"); b.recibirPaquete(p) })
+    b = CanalPaquetes(mtu, enviarPaquete = { p -> if (retrasoMs > 0) Thread.sleep(retrasoMs); if (p.size > mtu()) throw IOException("paquete grande"); a.recibirPaquete(p) })
     return a to b
 }
 
@@ -83,7 +83,7 @@ fun mainOffline(): Int {
         try { d.escribir(ByteArray(1), 0, 1) } catch (_: IOException) { fallo = true }
         ok11(fallo, "escribir con el enlace perdido lanza IOException")
         // Desbordamiento: un par que nunca lee no agota la memoria
-        val e = CanalPaquetes({ 20 }, {}, maxPendiente = 100)
+        val e = CanalPaquetes({ 20 }, maxPendiente = 100) {}
         repeat(10) { e.recibirPaquete(ByteArray(20)) }
         var cerr = false
         try { while (true) { if (e.leer(ByteArray(20), 0, 20) < 0) break } } catch (_: IOException) { cerr = true }
