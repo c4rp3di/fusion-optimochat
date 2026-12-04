@@ -184,4 +184,3 @@ object SondaNat {
     fun encuentroYPunching(dht: Dht, secreto: ByteArray, maxMs: Long, log: (String) -> Unit): String =
         encuentro(dht, secreto, maxMs, log).texto
 }
-
