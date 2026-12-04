@@ -53,4 +53,3 @@ fun mainInvitacion(): Int {
     println(if (f2 == 0) "TODO OK (2)" else "FALLOS: $f2")
     return f2
 }
-
