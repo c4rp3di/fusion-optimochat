@@ -130,12 +130,7 @@ class Chat(
                             ?: return despedir(canal, Protocolo.BYE_PROTOCOLO, "READ invalido")
                         if (confirmarLectura && almacen.marcarLeidoPorPar(id)) alCambiarEstado(id, Estado.LEIDO)
                     }
-                    Protocolo.T_PING -> {
-                        if (t.carga.size >= 9) {
-                            val nonce = t.carga.copyOfRange(1, 9)
-                            enviarTrama(canal, Protocolo.T_PING, byteArrayOf(1) + nonce)
-                        }
-                    }
+                    Protocolo.T_PING -> { }
                     Protocolo.T_BYE -> return "bye ${t.carga.firstOrNull()?.toInt() ?: 0}"
                     else -> { } // tipos desconocidos: se ignoran (compatibilidad hacia adelante)
                 }
@@ -177,7 +172,7 @@ class Chat(
         candado.withLock {
             capsPar = h.capacidades
             for (id in almacen.marcarEntregadosHasta(h.ultimoSeq)) alCambiarEstado(id, Estado.ENTREGADO)
-            if (!helloPar) almacen.reiniciarEnviados()
+            almacen.reiniciarEnviados()
             helloPar = true
         }
         Thread({ enviador(canal) }, "chat-envio").apply { isDaemon = true; start() }
@@ -204,4 +199,3 @@ class Chat(
         }
     }
 }
-
