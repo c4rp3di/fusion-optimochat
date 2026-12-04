@@ -279,4 +279,3 @@ object QrCodigo {
         return q.m
     }
 }
-
