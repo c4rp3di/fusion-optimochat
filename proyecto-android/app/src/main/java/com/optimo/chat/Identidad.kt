@@ -94,4 +94,3 @@ object Identidad {
         try { almacen().deleteEntry(ALIAS) } catch (_: Exception) {}
     }
 }
-
