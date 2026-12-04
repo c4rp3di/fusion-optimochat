@@ -323,4 +323,3 @@ fun mainDemux(): Int {
     println(if (f6 == 0) "Demux: todo OK" else "Demux: $f6 FALLOS")
     return f6
 }
-
