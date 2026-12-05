@@ -46,7 +46,9 @@ class Chat(
     private val reloj: () -> Long = { System.currentTimeMillis() },
     private val ritmoMs: Long = 25,
     private val maxTramasPorSegundo: Int = 200,
-    private val maxMensajesPorSegundo: Int = 60
+    private val maxMensajesPorSegundo: Int = 60,
+    /** Transferencia de archivos por la misma sesion (opcional). */
+    private val archivos: Archivos? = null
 ) {
     private val candado = ReentrantLock()
     private val hayTrabajo = candado.newCondition()
@@ -89,6 +91,7 @@ class Chat(
     /** Ejecuta el protocolo sobre [canal] hasta que termine. Devuelve el motivo, para el registro. */
     fun atender(canal: Canal): String {
         candado.withLock { activo = canal; helloPar = false; capsPar = 0 }
+        archivos?.sesionIniciada { tipo, carga -> enviarTrama(canal, tipo, carga) }
         val limite = LimiteTasa(maxTramasPorSegundo)
         val limiteMensajes = LimiteTasa(maxMensajesPorSegundo)
         try {
@@ -132,12 +135,13 @@ class Chat(
                     }
                     Protocolo.T_PING -> { }
                     Protocolo.T_BYE -> return "bye ${t.carga.firstOrNull()?.toInt() ?: 0}"
-                    else -> { } // tipos desconocidos: se ignoran (compatibilidad hacia adelante)
+                    else -> { archivos?.recibir(t.tipo, t.carga) } // archivos; el resto de tipos desconocidos: se ignoran (compatibilidad hacia adelante)
                 }
             }
         } catch (e: IOException) {
             return "error: ${e.message}"
         } finally {
+            archivos?.sesionTerminada()
             candado.withLock {
                 if (activo === canal) { activo = null; helloPar = false }
                 hayTrabajo.signalAll() // despierta al hilo de envio para que termine
