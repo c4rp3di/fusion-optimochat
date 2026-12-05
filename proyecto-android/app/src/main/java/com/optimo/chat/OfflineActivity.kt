@@ -2,7 +2,12 @@ package com.optimo.chat
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.text.format.Formatter
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
@@ -25,6 +30,8 @@ class OfflineActivity : Activity() {
     companion object {
         const val EXTRA_ID = "contacto"
         private const val PEDIR_PERMISOS = 41
+        private const val ELEGIR_ARCHIVO = 51
+        private const val GUARDAR_ARCHIVO = 52
     }
 
     private lateinit var estado: TextView
@@ -35,6 +42,15 @@ class OfflineActivity : Activity() {
     private lateinit var botonWifi: Button
     private lateinit var botonBle: Button
     private lateinit var botonCancelar: Button
+
+    private lateinit var archivoEstado: TextView
+    private lateinit var botonArchivo: Button
+    private lateinit var botonCancelarArchivo: Button
+    private lateinit var botonGuardar: Button
+    private var archivos: Archivos? = null
+    private val recibidos = java.util.Collections.synchronizedList(ArrayList<Pair<String, File>>())
+    private var guardando: Pair<String, File>? = null
+    @Volatile private var idArchivo: String? = null
 
     private var contacto: Contacto? = null
     private var almacen: AlmacenCifrado? = null
@@ -56,6 +72,13 @@ class OfflineActivity : Activity() {
         raiz.addView(botonWifi, Ui.ancho())
         raiz.addView(botonBle, Ui.ancho())
         raiz.addView(botonCancelar, Ui.ancho())
+        botonArchivo = Ui.boton(this, "Enviar un archivo") { elegirArchivo() }.apply { isEnabled = false }
+        botonCancelarArchivo = Ui.boton(this, "Cancelar el archivo en curso") { idArchivo?.let { id -> archivos?.cancelar(id) } }.apply { isEnabled = false }
+        botonGuardar = Ui.boton(this, "Guardar archivos recibidos") { guardarSiguiente() }.apply { visibility = android.view.View.GONE }
+        raiz.addView(botonArchivo, Ui.ancho())
+        raiz.addView(botonCancelarArchivo, Ui.ancho())
+        raiz.addView(botonGuardar, Ui.ancho())
+        raiz.addView(Ui.texto(this, "", 13f).also { archivoEstado = it })
         conversacion = Ui.texto(this, "", 15f)
         scroll = ScrollView(this).apply { addView(conversacion) }
         raiz.addView(scroll, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -73,8 +96,16 @@ class OfflineActivity : Activity() {
                 val c = id?.let { Servicios.contactos(this).obtener(it) }
                 if (c != null) {
                     val a = AlmacenCifrado(FilasSqlite(applicationContext, "chat_${c.id}.db"), SelladorAesGcm(ClaveAlmacen.obtener()))
-                    val ch = Chat(a, alRecibir = { refrescar() }, alCambiarEstado = { _, _ -> refrescar() }, confirmarLectura = false)
-                    almacen = a; chat = ch
+                    val carpeta = File(cacheDir, "recibidos_${c.id}")
+                    carpeta.mkdirs()
+                    // Restos de una sesion anterior: lo parcial se borra; lo completo sin guardar se vuelve a ofrecer.
+                    carpeta.listFiles().orEmpty().forEach { f ->
+                        if (f.name.endsWith(".parte")) f.delete()
+                        else if (f.name.contains('-')) recibidos.add(f.name.substringAfter('-') to f)
+                    }
+                    val ar = Archivos(carpeta, alOferta = { o -> ofertaRecibida(o) }, alProgreso = { p -> progreso(p) }, alTerminar = { r -> terminado(r) })
+                    val ch = Chat(a, alRecibir = { refrescar() }, alCambiarEstado = { _, _ -> refrescar() }, confirmarLectura = false, archivos = ar)
+                    almacen = a; chat = ch; archivos = ar
                 }
                 contacto = c
             } catch (e: Exception) {
@@ -86,7 +117,8 @@ class OfflineActivity : Activity() {
                 val c = contacto
                 if (c == null) { estado.text = "No se encontró el contacto."; return@runOnUiThread }
                 estado.text = "Contacto: ${c.nombre}. Acercad los móviles y pulsad el mismo botón en los dos."
-                botonWifi.isEnabled = true; botonBle.isEnabled = true; botonEnviar.isEnabled = true
+                botonWifi.isEnabled = true; botonBle.isEnabled = true; botonEnviar.isEnabled = true; botonArchivo.isEnabled = true
+                actualizarGuardar()
             }
             refrescar()
         }.start()
@@ -148,6 +180,113 @@ class OfflineActivity : Activity() {
             }
             refrescar()
         }.start()
+    }
+
+    private fun tam(n: Long) = Formatter.formatShortFileSize(this, n)
+
+    private fun ofertaRecibida(o: OfertaArchivo) {
+        idArchivo = o.id
+        runOnUiThread {
+            if (isDestroyed) return@runOnUiThread
+            AlertDialog.Builder(this)
+                .setTitle("Archivo entrante")
+                .setMessage("${contacto?.nombre ?: "Tu contacto"} quiere enviarte «${o.nombre}» (${tam(o.tamano)}).\n\n" +
+                    "Solo acepta si lo esperas. No se abre ni se ejecuta; luego eliges dónde guardarlo.")
+                .setCancelable(false)
+                .setPositiveButton("Aceptar") { _, _ -> Thread { archivos?.responder(o.id, true) }.start() }
+                .setNegativeButton("Rechazar") { _, _ -> Thread { archivos?.responder(o.id, false) }.start() }
+                .show()
+        }
+    }
+
+    private fun progreso(p: ProgresoArchivo) {
+        idArchivo = p.id
+        runOnUiThread {
+            if (isDestroyed) return@runOnUiThread
+            botonCancelarArchivo.isEnabled = true
+            archivoEstado.text = "${if (p.saliente) "Enviando" else "Recibiendo"} «${p.nombre}»: ${p.hecho * 100 / p.total} % (${tam(p.hecho)} de ${tam(p.total)})"
+        }
+    }
+
+    private fun terminado(r: ResultadoArchivo) {
+        if (r.ok && !r.saliente && r.archivo != null) recibidos.add(r.nombre to r.archivo)
+        runOnUiThread {
+            if (isDestroyed) return@runOnUiThread
+            botonCancelarArchivo.isEnabled = false
+            archivoEstado.text = when {
+                r.ok && r.saliente -> "«${r.nombre}» enviado y comprobado."
+                r.ok -> "«${r.nombre}» recibido y comprobado. Pulsa «Guardar archivos recibidos»."
+                else -> "«${r.nombre}»: ${r.motivo}."
+            }
+            actualizarGuardar()
+        }
+    }
+
+    private fun actualizarGuardar() {
+        val n = recibidos.size
+        botonGuardar.visibility = if (n == 0) android.view.View.GONE else android.view.View.VISIBLE
+        botonGuardar.text = "Guardar archivos recibidos ($n)"
+    }
+
+    private fun elegirArchivo() {
+        startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), ELEGIR_ARCHIVO
+        )
+    }
+
+    private fun guardarSiguiente() {
+        val siguiente = synchronized(recibidos) { recibidos.firstOrNull() } ?: return
+        guardando = siguiente
+        startActivityForResult(
+            Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, siguiente.first), GUARDAR_ARCHIVO
+        )
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri: Uri = data?.data ?: return
+        if (resultCode != RESULT_OK) return
+        when (requestCode) {
+            ELEGIR_ARCHIVO -> {
+                var nombre = "archivo"; var tamano = -1L
+                try {
+                    contentResolver.query(uri, null, null, null, null)?.use { c ->
+                        if (c.moveToFirst()) {
+                            val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (i >= 0) nombre = c.getString(i) ?: nombre
+                            val j = c.getColumnIndex(OpenableColumns.SIZE); if (j >= 0 && !c.isNull(j)) tamano = c.getLong(j)
+                        }
+                    }
+                } catch (_: Exception) {}
+                if (tamano <= 0) { Toast.makeText(this, "No se pudo saber el tamaño del archivo", Toast.LENGTH_LONG).show(); return }
+                val ar = archivos ?: return
+                Thread {
+                    try {
+                        ar.enviar(nombre, tamano) { contentResolver.openInputStream(uri) ?: throw java.io.IOException("no se puede abrir") }
+                        runOnUiThread { archivoEstado.text = "Ofreciendo «$nombre» a ${contacto?.nombre ?: "tu contacto"}; esperando que acepte…" }
+                    } catch (ex: IllegalStateException) {
+                        runOnUiThread { Toast.makeText(this, ex.message, Toast.LENGTH_LONG).show() }
+                    } catch (ex: IllegalArgumentException) {
+                        runOnUiThread { Toast.makeText(this, ex.message, Toast.LENGTH_LONG).show() }
+                    }
+                }.start()
+            }
+            GUARDAR_ARCHIVO -> {
+                val g = guardando ?: return
+                guardando = null
+                Thread {
+                    val ok = try {
+                        contentResolver.openOutputStream(uri)?.use { out -> g.second.inputStream().use { it.copyTo(out) } } != null
+                    } catch (_: Exception) { false }
+                    if (ok) { g.second.delete(); recibidos.remove(g) }
+                    runOnUiThread {
+                        Toast.makeText(this, if (ok) "Guardado" else "No se pudo guardar", Toast.LENGTH_SHORT).show()
+                        actualizarGuardar()
+                    }
+                }.start()
+            }
+        }
     }
 
     private fun enviar() {
