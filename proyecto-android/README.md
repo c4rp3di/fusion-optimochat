@@ -166,3 +166,19 @@ del sistema (el archivo no se abre ni se ejecuta). Protocolo en `Archivos.kt` (t
 - **Reanudacion:** si la sesion se corta, el receptor conserva lo recibido (una semana). Al volver a ofrecer el mismo archivo (boton «Reanudar el envio» o elegirlo otra vez) el receptor indica cuanto tiene y la huella SHA-256 de ese trozo; el emisor la comprueba contra su archivo y sigue desde ahi, o reinicia de cero si no coincide. Cancelar o rechazar a proposito borra el parcial.
 - Pruebas JVM (`PruebaArchivos.kt`): dos sentidos a la vez, rechazo, tramas hostiles (fuera de orden, hash falso,
   ofertas absurdas, ocupado), corte a mitad, cancelacion, 4 MB sin tumbar la sesion.
+
+## Diagnostico Wi-Fi <-> datos (5/12): rafagas desfasadas y anuncio obsoleto
+
+Informe real: Huawei en Wi-Fi (NAT estable) y Xiaomi en datos; 120 s sin exito, 1723 y 627 paquetes enviados, 0 recibidos.
+Dos fallos propios, ya corregidos en `SondaNat.encuentro`:
+
+1. **Rafagas sin coincidir.** Cada movil hacia ciclos identicos (~22 s buscando + 15 s de rafaga + pausa) y, al pulsar con
+   ~20 s de diferencia, uno rafagueaba mientras el otro buscaba, en todas las rondas. Ahora las rafagas empiezan en
+   multiplos de 2 x `rafagaMs` del reloj (30 s en produccion) y duran `rafagaMs`: coinciden aunque se pulse con desfase.
+   `sincronizar = false` lo desactiva.
+2. **Anuncio obsoleto.** Solo se anunciaba en las rondas 1, 4, 7... En datos moviles el NAT cambio el puerto externo entre
+   rondas (27874 -> 41375): el otro movil seguia sondeando el puerto viejo. Ahora se vuelve a anunciar en cuanto cambia
+   la direccion externa vista (`Dht.localizar(anunciarSi = ...)`).
+
+Pendiente de confirmar: si el NAT de datos del Xiaomi es simetrico (el puerto externo cambia segun el destino). Para
+saberlo: P4 (NAT) en el Xiaomi CON DATOS. Si es simetrico, hara falta un nodo auxiliar o prediccion de puertos.
