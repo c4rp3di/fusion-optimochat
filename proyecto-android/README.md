@@ -151,3 +151,17 @@ moviles pulsan el mismo boton a la vez.
 - Pruebas JVM (`PruebaOffline.kt`): flujo de bytes en paquetes de 20 B (200 KB), MTU variable, cierre y desbordamiento,
   sesion TLS+chat sobre ese enlace, impostor, plazos y cancelacion. El hardware (`BleEnlace`, `WifiDirectEnlace`,
   `OfflineActivity`) solo se compila en Fusion.
+
+### Envio de archivos (por la misma sesion, tambien sin red)
+
+En «Chat sin red»: **Enviar un archivo** (selector del sistema, sin permisos de almacenamiento). El otro movil ve
+«X quiere enviarte "nombre" (tamano)» y decide; nada se guarda sin aceptar. Lo recibido va a un temporal privado de la
+app y solo se da por bueno si coinciden tamano y SHA-256; despues **Guardar archivos recibidos** abre «Guardar como»
+del sistema (el archivo no se abre ni se ejecuta). Protocolo en `Archivos.kt` (tramas 0x10..0x16, ver su cabecera).
+
+- Un archivo entrante y uno saliente a la vez; tope 200 MB; nombre limpiado (sin rutas ni caracteres prohibidos).
+- Trozos de 32 KB a unos 65 por segundo (~2 MB/s como maximo): por debajo del limite de tramas de `Chat`.
+  Wi-Fi Direct llega a ese ritmo; por Bluetooth LE sera de unos pocos KB/s (usalo solo para archivos pequenos).
+- Si la sesion se corta, lo parcial se descarta (no hay reanudacion todavia). Se puede cancelar en cualquier momento.
+- Pruebas JVM (`PruebaArchivos.kt`): dos sentidos a la vez, rechazo, tramas hostiles (fuera de orden, hash falso,
+  ofertas absurdas, ocupado), corte a mitad, cancelacion, 4 MB sin tumbar la sesion.
