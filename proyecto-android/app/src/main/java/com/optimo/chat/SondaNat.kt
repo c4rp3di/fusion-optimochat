@@ -83,6 +83,13 @@ object SondaNat {
         rafagaMs: Long = 15_000, pausaMs: Long = 6_000,
         local: Boolean = true,
         localExplicito: DescubrimientoLocal? = null,
+        /**
+         * Las rafagas de los dos moviles deben COINCIDIR en el tiempo. Con ciclos iguales y un desfase (los dos pulsan
+         * con segundos de diferencia) cada uno rafagueaba mientras el otro buscaba, y asi para siempre. Con esto, las
+         * rafagas empiezan en multiplos de 2 x [rafagaMs] del reloj (los moviles estan sincronizados por red).
+         */
+        sincronizar: Boolean = true,
+        /** Va la ultima para poder pasarla como lambda final. */
         cancelar: () -> Boolean = { false }
     ): Resultado {
         val inicio = System.currentTimeMillis()
@@ -93,6 +100,7 @@ object SondaNat {
         val nonce = ByteArray(4).also { azar.nextBytes(it) }
         var propia: InetSocketAddress? = null
         var ronda = 0
+        var ultimoAnunciado: InetSocketAddress? = null
 
         fun exito(de: InetSocketAddress?, t0: Long, texto: String) =
             Resultado(true, de, System.currentTimeMillis() - t0, texto)
@@ -145,8 +153,15 @@ object SondaNat {
             while (!parada()) {
                 ronda++
                 val loc = if (semillas.isEmpty()) Dht.Localizacion(emptyList(), null, 0, 0)
-                else dht.localizar(ih, semillas, anunciar = (ronda % 3 == 1), parar = { parada() })
+                else dht.localizar(
+                    ih, semillas, anunciar = (ronda % 3 == 1),
+                    // Si el NAT cambia nuestro puerto externo (frecuente en datos moviles) lo anunciado queda obsoleto:
+                    // se vuelve a anunciar en cuanto cambia, no solo cada tres rondas.
+                    anunciarSi = { yo -> ronda % 3 == 1 || (yo != null && yo != ultimoAnunciado) },
+                    parar = { parada() }
+                )
                 if (loc.ipExterna != null) propia = loc.ipExterna
+                if (loc.anunciados > 0) ultimoAnunciado = loc.ipExterna
                 val desdeDht = loc.valores.filter { it != propia }
                 fun candidatos(): List<InetSocketAddress> =
                     (desdeDht + (vecinos?.candidatos() ?: emptyList())).distinct().also { vigentes.set(it) }
@@ -154,8 +169,24 @@ object SondaNat {
                     "yo=${Informe.enmascarar(propia)}, candidatos=${candidatos().size} (red local: ${vecinos?.candidatos()?.size ?: 0})")
 
                 if (candidatos().isNotEmpty()) {
-                    val t0 = System.currentTimeMillis()
-                    while (System.currentTimeMillis() - t0 < rafagaMs && !parada()) {
+                    var finRafaga = System.currentTimeMillis() + rafagaMs
+                    if (sincronizar && rafagaMs >= 200) {
+                        val periodo = 2 * rafagaMs
+                        val ahora = System.currentTimeMillis()
+                        val fase = ahora % periodo
+                        if (fase < rafagaMs) finRafaga = ahora - fase + rafagaMs // ranura en curso: unirse al resto
+                        else {
+                            val inicioRanura = ahora - fase + periodo
+                            log("Esperando ${(inicioRanura - ahora) / 1000} s a la ranura de sincronizacion con el otro movil")
+                            while (System.currentTimeMillis() < inicioRanura && !parada()) {
+                                candidatos().filter { c -> vecinos?.candidatos()?.contains(c) == true }
+                                    .forEach { dht.puerto.enviar(it, paquete(SONDA, nonce)) }
+                                Thread.sleep(100)
+                            }
+                            finRafaga = inicioRanura + rafagaMs
+                        }
+                    }
+                    while (System.currentTimeMillis() < finRafaga && !parada()) {
                         for (c in candidatos()) dht.puerto.enviar(c, paquete(SONDA, nonce))
                         Thread.sleep(200)
                     }
