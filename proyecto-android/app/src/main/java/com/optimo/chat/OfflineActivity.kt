@@ -47,6 +47,10 @@ class OfflineActivity : Activity() {
     private lateinit var botonArchivo: Button
     private lateinit var botonCancelarArchivo: Button
     private lateinit var botonGuardar: Button
+    private lateinit var botonLimite: Button
+    private lateinit var botonReanudar: Button
+    private var fallido: Triple<Uri, String, Long>? = null
+    private var ultimoOfrecido: Triple<Uri, String, Long>? = null
     private var archivos: Archivos? = null
     private val recibidos = java.util.Collections.synchronizedList(ArrayList<Pair<String, File>>())
     private var guardando: Pair<String, File>? = null
@@ -75,7 +79,11 @@ class OfflineActivity : Activity() {
         botonArchivo = Ui.boton(this, "Enviar un archivo") { elegirArchivo() }.apply { isEnabled = false }
         botonCancelarArchivo = Ui.boton(this, "Cancelar el archivo en curso") { idArchivo?.let { id -> archivos?.cancelar(id) } }.apply { isEnabled = false }
         botonGuardar = Ui.boton(this, "Guardar archivos recibidos") { guardarSiguiente() }.apply { visibility = android.view.View.GONE }
+        botonReanudar = Ui.boton(this, "Reanudar el envío") { fallido?.let { f -> ofrecer(f.first, f.second, f.third) } }.apply { visibility = android.view.View.GONE }
+        botonLimite = Ui.boton(this, "Límite de archivos: ${Servicios.limiteArchivoMb(this)} MB") { cambiarLimite() }
         raiz.addView(botonArchivo, Ui.ancho())
+        raiz.addView(botonReanudar, Ui.ancho())
+        raiz.addView(botonLimite, Ui.ancho())
         raiz.addView(botonCancelarArchivo, Ui.ancho())
         raiz.addView(botonGuardar, Ui.ancho())
         raiz.addView(Ui.texto(this, "", 13f).also { archivoEstado = it })
@@ -100,10 +108,11 @@ class OfflineActivity : Activity() {
                     carpeta.mkdirs()
                     // Restos de una sesion anterior: lo parcial se borra; lo completo sin guardar se vuelve a ofrecer.
                     carpeta.listFiles().orEmpty().forEach { f ->
-                        if (f.name.endsWith(".parte")) f.delete()
-                        else if (f.name.contains('-')) recibidos.add(f.name.substringAfter('-') to f)
+                        if (!f.name.endsWith(".parte") && f.name.contains('-')) recibidos.add(f.name.substringAfter('-') to f)
                     }
                     val ar = Archivos(carpeta, alOferta = { o -> ofertaRecibida(o) }, alProgreso = { p -> progreso(p) }, alTerminar = { r -> terminado(r) })
+                    ar.maxTamano = Servicios.limiteArchivoMb(this) * 1024 * 1024
+                    ar.limpiarCaducados(7L * 24 * 3600 * 1000) // parciales de hace mas de una semana
                     val ch = Chat(a, alRecibir = { refrescar() }, alCambiarEstado = { _, _ -> refrescar() }, confirmarLectura = false, archivos = ar)
                     almacen = a; chat = ch; archivos = ar
                 }
@@ -191,6 +200,7 @@ class OfflineActivity : Activity() {
             AlertDialog.Builder(this)
                 .setTitle("Archivo entrante")
                 .setMessage("${contacto?.nombre ?: "Tu contacto"} quiere enviarte «${o.nombre}» (${tam(o.tamano)}).\n\n" +
+                    (if (o.yaRecibido > 0) "Ya tienes ${tam(o.yaRecibido)}: se reanudará desde ahí.\n\n" else "") +
                     "Solo acepta si lo esperas. No se abre ni se ejecuta; luego eliges dónde guardarlo.")
                 .setCancelable(false)
                 .setPositiveButton("Aceptar") { _, _ -> Thread { archivos?.responder(o.id, true) }.start() }
@@ -210,6 +220,7 @@ class OfflineActivity : Activity() {
 
     private fun terminado(r: ResultadoArchivo) {
         if (r.ok && !r.saliente && r.archivo != null) recibidos.add(r.nombre to r.archivo)
+        if (r.saliente) { fallido = if (r.ok) null else ultimoOfrecido }
         runOnUiThread {
             if (isDestroyed) return@runOnUiThread
             botonCancelarArchivo.isEnabled = false
@@ -219,7 +230,42 @@ class OfflineActivity : Activity() {
                 else -> "«${r.nombre}»: ${r.motivo}."
             }
             actualizarGuardar()
+            botonReanudar.visibility = if (fallido != null) android.view.View.VISIBLE else android.view.View.GONE
+            fallido?.let { botonReanudar.text = "Reanudar el envío de «${it.second}»" }
         }
+    }
+
+    private fun cambiarLimite() {
+        val campoMb = Ui.campo(this, "Megabytes", InputType.TYPE_CLASS_NUMBER).apply { setText(Servicios.limiteArchivoMb(this@OfflineActivity).toString()) }
+        AlertDialog.Builder(this)
+            .setTitle("Límite de tamaño de archivo")
+            .setMessage("Máximo que enviarás y que aceptarás de otros, en MB (1 MB a 1 000 000 MB). Cada móvil usa el suyo: si el otro tiene un límite menor, rechazará lo que lo supere. Necesitas espacio libre para lo que recibas.")
+            .setView(campoMb)
+            .setPositiveButton("Guardar") { _, _ ->
+                val mb = campoMb.text.toString().trim().toLongOrNull()?.coerceIn(1L, 1_000_000L)
+                if (mb == null) { Toast.makeText(this, "Número no válido", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
+                Servicios.guardarLimiteArchivoMb(this, mb)
+                archivos?.maxTamano = mb * 1024 * 1024
+                botonLimite.text = "Límite de archivos: $mb MB"
+            }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun ofrecer(uri: Uri, nombre: String, tamano: Long) {
+        val ar = archivos ?: return
+        ultimoOfrecido = Triple(uri, nombre, tamano)
+        fallido = null
+        botonReanudar.visibility = android.view.View.GONE
+        Thread {
+            try {
+                ar.enviar(nombre, tamano) { contentResolver.openInputStream(uri) ?: throw java.io.IOException("no se puede abrir") }
+                runOnUiThread { archivoEstado.text = "Ofreciendo «$nombre» a ${contacto?.nombre ?: "tu contacto"}; esperando que acepte…" }
+            } catch (ex: IllegalStateException) {
+                runOnUiThread { Toast.makeText(this, ex.message, Toast.LENGTH_LONG).show() }
+            } catch (ex: IllegalArgumentException) {
+                runOnUiThread { Toast.makeText(this, ex.message, Toast.LENGTH_LONG).show() }
+            }
+        }.start()
     }
 
     private fun actualizarGuardar() {
@@ -260,17 +306,7 @@ class OfflineActivity : Activity() {
                     }
                 } catch (_: Exception) {}
                 if (tamano <= 0) { Toast.makeText(this, "No se pudo saber el tamaño del archivo", Toast.LENGTH_LONG).show(); return }
-                val ar = archivos ?: return
-                Thread {
-                    try {
-                        ar.enviar(nombre, tamano) { contentResolver.openInputStream(uri) ?: throw java.io.IOException("no se puede abrir") }
-                        runOnUiThread { archivoEstado.text = "Ofreciendo «$nombre» a ${contacto?.nombre ?: "tu contacto"}; esperando que acepte…" }
-                    } catch (ex: IllegalStateException) {
-                        runOnUiThread { Toast.makeText(this, ex.message, Toast.LENGTH_LONG).show() }
-                    } catch (ex: IllegalArgumentException) {
-                        runOnUiThread { Toast.makeText(this, ex.message, Toast.LENGTH_LONG).show() }
-                    }
-                }.start()
+                ofrecer(uri, nombre, tamano)
             }
             GUARDAR_ARCHIVO -> {
                 val g = guardando ?: return
