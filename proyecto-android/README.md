@@ -159,9 +159,10 @@ En «Chat sin red»: **Enviar un archivo** (selector del sistema, sin permisos d
 app y solo se da por bueno si coinciden tamano y SHA-256; despues **Guardar archivos recibidos** abre «Guardar como»
 del sistema (el archivo no se abre ni se ejecuta). Protocolo en `Archivos.kt` (tramas 0x10..0x16, ver su cabecera).
 
-- Un archivo entrante y uno saliente a la vez; tope 200 MB; nombre limpiado (sin rutas ni caracteres prohibidos).
+- Un archivo entrante y uno saliente a la vez; nombre limpiado (sin rutas ni caracteres prohibidos).
+- **Limite editable** (boton «Limite de archivos», 200 MB por defecto, hasta 1 000 000 MB): vale para lo que envias y lo que aceptas; cada movil usa el suyo. Tambien se rechaza lo que no cabe en el disco libre.
 - Trozos de 32 KB a unos 65 por segundo (~2 MB/s como maximo): por debajo del limite de tramas de `Chat`.
   Wi-Fi Direct llega a ese ritmo; por Bluetooth LE sera de unos pocos KB/s (usalo solo para archivos pequenos).
-- Si la sesion se corta, lo parcial se descarta (no hay reanudacion todavia). Se puede cancelar en cualquier momento.
+- **Reanudacion:** si la sesion se corta, el receptor conserva lo recibido (una semana). Al volver a ofrecer el mismo archivo (boton «Reanudar el envio» o elegirlo otra vez) el receptor indica cuanto tiene y la huella SHA-256 de ese trozo; el emisor la comprueba contra su archivo y sigue desde ahi, o reinicia de cero si no coincide. Cancelar o rechazar a proposito borra el parcial.
 - Pruebas JVM (`PruebaArchivos.kt`): dos sentidos a la vez, rechazo, tramas hostiles (fuera de orden, hash falso,
   ofertas absurdas, ocupado), corte a mitad, cancelacion, 4 MB sin tumbar la sesion.
