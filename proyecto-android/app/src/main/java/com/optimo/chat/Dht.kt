@@ -144,6 +144,8 @@ class Dht(val puerto: Puerto = Demux(DatagramSocket())) {
      */
     fun localizar(
         ih: ByteArray, semillas: List<InetSocketAddress>, anunciar: Boolean,
+        /** Si se da, decide el anuncio con la direccion externa que acabamos de ver (sustituye a [anunciar]). */
+        anunciarSi: ((InetSocketAddress?) -> Boolean)? = null,
         parar: () -> Boolean = { false }
     ): Localizacion {
         val desconocido = ByteArray(20) { 0xFF.toByte() }
@@ -174,7 +176,7 @@ class Dht(val puerto: Puerto = Demux(DatagramSocket())) {
         }
 
         var anunciados = 0
-        if (anunciar) {
+        if (anunciarSi?.invoke(ipExterna) ?: anunciar) {
             val destinos = conocidos.values
                 .filter { tokens.containsKey(it.dir.toString()) }
                 .sortedBy { distancia(it.id, ih) }
