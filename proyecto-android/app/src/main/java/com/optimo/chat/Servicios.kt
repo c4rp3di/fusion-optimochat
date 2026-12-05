@@ -34,6 +34,14 @@ object Servicios {
         ctx.getSharedPreferences("perfil", Context.MODE_PRIVATE).edit().putString("nombre", nombre.trim().take(Emparejamiento.MAX_NOMBRE)).apply()
     }
 
+    /** Tamano maximo (MB) de los archivos que se envian o se aceptan. Por defecto 200. */
+    fun limiteArchivoMb(ctx: Context): Long =
+        ctx.getSharedPreferences("perfil", Context.MODE_PRIVATE).getLong("limite_archivo_mb", 200L).coerceIn(1L, 1_000_000L)
+
+    fun guardarLimiteArchivoMb(ctx: Context, mb: Long) {
+        ctx.getSharedPreferences("perfil", Context.MODE_PRIVATE).edit().putLong("limite_archivo_mb", mb.coerceIn(1L, 1_000_000L)).apply()
+    }
+
     /** Lineas de las pruebas de conexion de esta sesion de la app (sin nombres ni IPs completas). */
     val historialPruebas: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
 }
