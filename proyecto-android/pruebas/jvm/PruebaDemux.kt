@@ -164,6 +164,12 @@ fun mainDemux(): Int {
         ok6(l2.valores.contains(loop(dht.puertoLocal)), "DHT falsa: otro cliente encuentra al primero (${l2.valores.size} valores)")
         val l3 = otra.localizar(SondaNat.identificador("otro".toByteArray(), 1), listOf(n.dir), anunciar = false)
         ok6(l3.valores.isEmpty(), "DHT falsa: otro identificador no devuelve nada")
+        // anunciarSi decide con la direccion externa vista (anunciar de nuevo cuando el NAT cambia el puerto)
+        var vista: java.net.InetSocketAddress? = null
+        val l4 = dht.localizar(ih, listOf(n.dir), anunciar = false, anunciarSi = { yo -> vista = yo; true })
+        ok6(l4.anunciados == 1 && vista?.port == dht.puertoLocal, "DHT falsa: anunciarSi recibe la direccion externa y anuncia (${l4.anunciados})")
+        val l5 = dht.localizar(ih, listOf(n.dir), anunciar = true, anunciarSi = { false })
+        ok6(l5.anunciados == 0, "DHT falsa: anunciarSi=false sustituye a anunciar=true")
         dht.puerto.cerrar(); otra.puerto.cerrar(); n.cerrar()
     }
 
