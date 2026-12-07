@@ -182,3 +182,16 @@ Dos fallos propios, ya corregidos en `SondaNat.encuentro`:
 
 Pendiente de confirmar: si el NAT de datos del Xiaomi es simetrico (el puerto externo cambia segun el destino). Para
 saberlo: P4 (NAT) en el Xiaomi CON DATOS. Si es simetrico, hara falta un nodo auxiliar o prediccion de puertos.
+
+## Diagnostico de conexion (pantalla «Diagnostico de conexion»)
+
+Un boton, **Comprobar todo**, mide desde la app (todo con IPs enmascaradas, copiable):
+- tipo de red, IP local y puerta de enlace, NAT visto desde la DHT (estable o simetrico) e IP externa;
+- **UPnP** (SSDP + SOAP al router; `Upnp`/`Igd`) y, si no hay, **NAT-PMP** (`NatPmp`): la IP externa que dice el router y
+  si deja abrir el puerto UDP 47477 (10 min). Si esa IP es privada o 100.64/10 => **CGNAT**: no se pueden abrir puertos;
+- un **veredicto** en lenguaje llano (`Veredicto`): CGNAT, doble NAT, puerto abierto (puede hacer de rele), router que
+  rechaza, sin UPnP/NAT-PMP, o datos moviles con NAT simetrico.
+- **Escuchar sondas** / **Enviar sonda**: prueba definitiva entre dos moviles (uno escucha en el puerto, el otro envia a
+  IP:puerto y espera el eco). Confirma que el puerto es alcanzable DESDE FUERA.
+- El HTTP con el router va por un socket propio (`HttpLocal`) solo a IPs de la red local, para no relajar
+  `usesCleartextTraffic=false` en toda la app. Se ignoran respuestas SSDP que apunten fuera de la red local.
