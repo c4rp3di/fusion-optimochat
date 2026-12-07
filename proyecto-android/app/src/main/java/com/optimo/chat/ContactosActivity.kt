@@ -34,6 +34,7 @@ class ContactosActivity : Activity() {
         lista = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         raiz.addView(ScrollView(this).apply { addView(lista) }, LinearLayout.LayoutParams(-1, 0, 1f))
 
+        raiz.addView(Ui.boton(this, "Diagnóstico de conexión") { startActivity(Intent(this, DiagnosticoActivity::class.java)) }, Ui.ancho())
         raiz.addView(Ui.boton(this, "Pruebas de red (fase 0)") { startActivity(Intent(this, MainActivity::class.java)) }, Ui.ancho())
         setContentView(raiz)
     }
