@@ -61,6 +61,11 @@
             android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <activity
+            android:name=".DiagnosticoActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <activity
             android:name=".OfflineActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden" />
